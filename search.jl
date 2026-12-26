@@ -54,13 +54,13 @@ struct CellLocation
 end
 
 struct APDFSData
-    depth::Int
     var_len::Int
     var_loc::Vector{CellLocation}
     n::Int
     A::Matrix{Int}
     P::Matrix{Int}
-    valid_loc::Set{CellLocation}
+    #valid_loc::Set{CellLocation}
+    res::Tuple{Matrix{Int}, Matrix{Int}}
 end
 
 function assign!(dd::APDFSData,cell_loc::CellLocation,v::Int)
@@ -73,36 +73,92 @@ function assign!(dd::APDFSData,cell_loc::CellLocation,v::Int)
     end
 end
 
-function valid_partial(dd::APDFSData,cell_loc::CellLocation)::Bool
+function valid_partial(dd::APDFSData)::Bool
     # 公理1,2,4,5はOKなので残るは3,6,7,8
-    # どうしよう
+    for a in 0:dd.n-1, b in 0:dd.n-1, c in 0:dd.n-1
+        # 公理3
+        apb    =  dd.A[a+1,b+1]
+        apb    == -1 && continue
+        apb_pc =  dd.A[apb+1,c+1]
+        apb_pc == -1 && continue
+        bpc    =  dd.A[b+1,c+1]
+        bpc    == -1 && continue
+        ap_bpc =  dd.A[a+1,bpc+1]
+        ap_bpc == -1 && continue
+        apb_pc != ap_bpc && return false
+    end
+
+    for a in 0:dd.n-1, b in 0:dd.n-1, c in 0:dd.n-1
+        # 公理6
+        atb    =  dd.P[a+1,b+1]
+        atb    == -1 && continue
+        atb_tc =  dd.P[atb+1,c+1]
+        atb_tc == -1 && continue
+        btc    =  dd.P[b+1,c+1]
+        btc    == -1 && continue
+        at_btc =  dd.P[a+1,btc+1]
+        at_btc == -1 && continue
+        atb_tc != at_btc && return false
+    end
+    
+    for a in 0:dd.n-1, b in 0:dd.n-1, c in 0:dd.n-1
+        # 公理7
+        bpc     =  dd.A[b+1,c+1]
+        bpc     == -1 && continue
+        at_bpc  =  dd.P[a+1,bpc+1]
+        at_bpc  == -1 && continue
+        atb     =  dd.P[a+1,b+1]
+        atb     == -1 && continue
+        atc     =  dd.P[a+1,c+1]
+        atc     == -1 && continue
+        atbpatc =  dd.A[atb+1,atc+1]
+        atbpatc == -1 && continue
+        at_bpc  != atbpatc && return false
+    end
+    
+    for a in 0:dd.n-1, b in 0:dd.n-1, c in 0:dd.n-1
+        # 公理8
+        apb     =  dd.A[a+1,b+1]
+        apb     == -1 && continue
+        apb_tc  =  dd.P[apb+1,c+1]
+        apb_tc  == -1 && continue
+        atc     =  dd.P[a+1,c+1]
+        atc     == -1 && continue
+        btc     =  dd.P[b+1,c+1]
+        btc     == -1 && continue
+        atcpbtc =  dd.A[atc+1,btc+1]
+        atcpbtc == -1 && continue
+        apb_tc  != atcpbtc && return false
+    end
+
+    return true
 end
 
-function dfs!(dd::APDFSData)
-    if dd.depth > dd.var_len
+function dfs!(depth::Int, dd::APDFSData)
+    if depth > dd.var_len
         # 全セルが確定
-        if valid_all(dd)
+        if valid_partial(dd)
             push!(dd.res, (deepcopy(dd.A),deepcopy(dd.P)))
         end
         return
     end
 
-    cell_loc = dd.var_loc[dd.depth]
-    pop!(dd.valid_loc, cell_loc, nothing)
+    cell_loc = dd.var_loc[depth]
+    #pop!(dd.valid_loc, cell_loc, nothing)
 
     for v in 0:dd.n-1
         
         assign!(dd,cell_loc,v)
 
-        if valid_partial(dd,cell_loc)
-            dd.depth += 1
-            dfs!(dd)
-            dd.depth -= 1
+        if valid_partial(dd)
+            depth += 1
+            dfs!(depth, dd)
+            depth -= 1
         end
     end
 
     assign!(dd,cell_loc,-1)
-    push!(dd.valid_loc, cell_loc)
+    #push!(dd.valid_loc, cell_loc)
 end
 
 function search(n::Int)
