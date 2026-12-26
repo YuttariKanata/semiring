@@ -1,0 +1,9 @@
+# Julia coverage and memory-profiler output
+/coverage/
+*.jl.cov
+*.jl.*.cov
+*.jl.*.mem
+
+# Operating systems
+.DS_Store
+Thumbs.db
