@@ -49,8 +49,8 @@ function adapt_axiom5(P::Matrix{Int},n::Int)
 end
 
 struct CellLocation
-    AorP::Bool  # trueなら、cell_locはAの位置を指している。falseならPの位置を指している。
-    cell_loc::Tuple{Int,Int}
+    AorP::Bool  # trueならcell_locはAの位置を指している。falseならPの位置を指している。
+    cell_loc::NTuple{2,Int}
 end
 
 struct APDFSData
@@ -59,8 +59,7 @@ struct APDFSData
     n::Int
     A::Matrix{Int}
     P::Matrix{Int}
-    #valid_loc::Set{CellLocation}
-    res::Tuple{Matrix{Int}, Matrix{Int}}
+    res::Vector{Tuple{Matrix{Int}, Matrix{Int}}}
 end
 
 function assign!(dd::APDFSData,cell_loc::CellLocation,v::Int)
@@ -137,28 +136,22 @@ end
 function dfs!(depth::Int, dd::APDFSData)
     if depth > dd.var_len
         # 全セルが確定
-        if valid_partial(dd)
-            push!(dd.res, (deepcopy(dd.A),deepcopy(dd.P)))
-        end
+        push!(dd.res, (copy(dd.A),copy(dd.P)))
         return
     end
 
     cell_loc = dd.var_loc[depth]
-    #pop!(dd.valid_loc, cell_loc, nothing)
 
     for v in 0:dd.n-1
         
         assign!(dd,cell_loc,v)
 
         if valid_partial(dd)
-            depth += 1
-            dfs!(depth, dd)
-            depth -= 1
+            dfs!(depth+1, dd)
         end
     end
 
     assign!(dd,cell_loc,-1)
-    #push!(dd.valid_loc, cell_loc)
 end
 
 function search(n::Int)
@@ -172,5 +165,18 @@ function search(n::Int)
     adapt_axiom4(Ptable,n)
     adapt_axiom5(Ptable,n)
 
-    return Atable, Ptable
+    # Aの-1を探す
+    var_loc = Vector{CellLocation}()
+    for i in 1:n-1, j in i:n-1
+        push!(var_loc, CellLocation(true,  (i+1, j+1)))
+    end
+    for i in 2:n-1, j in 2:n-1
+        push!(var_loc, CellLocation(false, (i+1, j+1)))
+    end
+
+    dd = APDFSData(length(var_loc), var_loc, n, Atable, Ptable, Vector{Tuple{Matrix{Int}, Matrix{Int}}}())
+
+    dfs!(1, dd)
+
+    return dd.res
 end
