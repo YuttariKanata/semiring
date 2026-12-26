@@ -156,6 +156,7 @@ end
 
 function search(n::Int)
     # nは有限半環の元の数。元は 0~n-1として扱う
+    n ≥ 2 || throw(ArgumentError("n must be at least 2"))
     
     # 未確定部分には-1を入れる
     Atable = fill(-1, (n,n)) #加算表
