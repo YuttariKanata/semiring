@@ -48,6 +48,63 @@ function adapt_axiom5(P::Matrix{Int},n::Int)
     end
 end
 
+struct CellLocation
+    AorP::Bool  # trueなら、cell_locはAの位置を指している。falseならPの位置を指している。
+    cell_loc::Tuple{Int,Int}
+end
+
+struct APDFSData
+    depth::Int
+    var_len::Int
+    var_loc::Vector{CellLocation}
+    n::Int
+    A::Matrix{Int}
+    P::Matrix{Int}
+    valid_loc::Set{CellLocation}
+end
+
+function assign!(dd::APDFSData,cell_loc::CellLocation,v::Int)
+    if cell_loc.AorP
+        # trueなのでAの位置
+        dd.A[cell_loc.cell_loc...] = v
+        dd.A[reverse(cell_loc.cell_loc)...] = v
+    else
+        dd.P[cell_loc.cell_loc...] = v
+    end
+end
+
+function valid_partial(dd::APDFSData,cell_loc::CellLocation)::Bool
+    # 公理1,2,4,5はOKなので残るは3,6,7,8
+    # どうしよう
+end
+
+function dfs!(dd::APDFSData)
+    if dd.depth > dd.var_len
+        # 全セルが確定
+        if valid_all(dd)
+            push!(dd.res, (deepcopy(dd.A),deepcopy(dd.P)))
+        end
+        return
+    end
+
+    cell_loc = dd.var_loc[dd.depth]
+    pop!(dd.valid_loc, cell_loc, nothing)
+
+    for v in 0:dd.n-1
+        
+        assign!(dd,cell_loc,v)
+
+        if valid_partial(dd,cell_loc)
+            dd.depth += 1
+            dfs!(dd)
+            dd.depth -= 1
+        end
+    end
+
+    assign!(dd,cell_loc,-1)
+    push!(dd.valid_loc, cell_loc)
+end
+
 function search(n::Int)
     # nは有限半環の元の数。元は 0~n-1として扱う
     
